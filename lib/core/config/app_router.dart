@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../theme/kali_theme.dart';
 import '../../features/onboarding/screens/onboarding_screen.dart';
 import '../../features/home/screens/home_screen.dart';
-import '../../features/journal/screens/add_meal_screen.dart';
+import '../../features/journal/presentation/add_meal_screen.dart';
 import '../../features/journal/screens/day_log_screen.dart';
 import '../../features/market_lens/screens/market_lens_screen.dart';
 import '../../features/coach/screens/coach_screen.dart';
@@ -42,6 +42,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       
       // ── Modale / Push ──
+      GoRoute(
+        path: '/journal/add',
+        builder: (context, state) {
+          final slot = state.extra as String?;
+          return AddMealScreen(initialSlot: slot);
+        }
+      ),
+      // Keep legacy route as alias
       GoRoute(path: '/add-meal', builder: (context, state) => const AddMealScreen()),
       GoRoute(path: '/fridge', builder: (context, state) => const FridgeScreen()),
     ],
@@ -71,7 +79,7 @@ class KaliShell extends ConsumerWidget {
     return Scaffold(
       body: child,
       floatingActionButton: FloatingActionButton(
-        onPressed: () => context.push('/add-meal'),
+        onPressed: () => context.push('/journal/add'),
         backgroundColor: KaliColors.primary(mode),
         child: const Icon(Icons.add, color: Colors.white, size: 28),
       ),

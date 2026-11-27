@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_svg/flutter_svg.dart'; // Or use standard icons if SVGs not ready
-import 'package:kali_app/l10n/l10n.dart'; // Will be generated
+import 'package:kali_app/l10n/app_localizations.dart';
 
 class KaliBottomNav extends StatelessWidget {
   final int selectedIndex;
@@ -15,10 +15,7 @@ class KaliBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // We assume AppLocalizations is available via context.
-    // If not generated yet, we use placeholders or hardcoded strings temporarily.
-    // But since l10n.yaml is there, we should be good.
-
+    final l10n = AppLocalizations.of(context)!;
     final colors = Theme.of(context).colorScheme;
     
     return Container(
@@ -40,28 +37,28 @@ class KaliBottomNav extends StatelessWidget {
             children: [
               _NavItem(
                 icon: Icons.home_rounded,
-                label: "Home", // localized later
+                label: l10n.navHome,
                 isActive: selectedIndex == 0,
                 onTap: () => onItemTapped(0),
                 activeColor: colors.primary,
               ),
               _NavItem(
                 icon: Icons.edit_calendar_rounded,
-                label: "Log",
+                label: l10n.navLog,
                 isActive: selectedIndex == 1,
                 onTap: () => onItemTapped(1),
                 activeColor: colors.primary,
               ),
               _NavItem(
                 icon: Icons.fitness_center_rounded,
-                label: "Coach",
+                label: l10n.navCoach,
                 isActive: selectedIndex == 2,
                 onTap: () => onItemTapped(2),
                 activeColor: colors.primary,
               ),
               _NavItem(
                 icon: Icons.person_rounded,
-                label: "Profile",
+                label: l10n.navProfile,
                 isActive: selectedIndex == 3,
                 onTap: () => onItemTapped(3),
                 activeColor: colors.primary,

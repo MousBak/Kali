@@ -1,39 +1,38 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/network/api_client.dart';
-import '../../../../main.dart'; // Pour accéder à apiClientProvider s'il y est, sinon on le crée ici ou on l'importe
+import 'package:kali_app/features/journal/data/food_repository.dart';
 
-// Provider global pour le client API (à déplacer dans core/providers si nécessaire)
-final apiClientProvider = Provider<ApiClient>((ref) => ApiClient());
+// --- Providers ---
 
-// ── Search ──
-final foodSearchProvider = FutureProvider.family<List<dynamic>, String>((ref, query) async {
-  if (query.isEmpty) return [];
-  final client = ref.watch(apiClientProvider);
-  return client.searchFoods(query);
+final foodSearchProvider = FutureProvider.family<List<Map<String, dynamic>>, String>((ref, query) async {
+  if (query.length < 2) return [];
+  final repository = ref.watch(foodRepositoryProvider);
+  return await repository.searchFoods(query);
 });
 
-// ── Favorites ──
-final favoriteFoodsProvider = FutureProvider<List<dynamic>>((ref) async {
-  final client = ref.watch(apiClientProvider);
-  return client.getFavorites();
+final barcodeProductProvider = FutureProvider.family<Map<String, dynamic>, String>((ref, code) async {
+  final repository = ref.read(foodRepositoryProvider);
+  return await repository.getBarcode(code);
 });
 
-// ── Recents ──
-final recentFoodsProvider = FutureProvider<List<dynamic>>((ref) async {
-  final client = ref.watch(apiClientProvider);
-  return client.getRecents();
+// Real providers connected to backend
+final recentFoodsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  final repository = ref.watch(foodRepositoryProvider);
+  return await repository.getRecents();
 });
 
-// ── Controller pour l'ajout de repas ──
+final favoriteFoodsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  final repository = ref.watch(foodRepositoryProvider);
+  return await repository.getFavorites();
+});
+
+// Logs Controller
 final logMealControllerProvider = StateNotifierProvider<LogMealController, AsyncValue<void>>((ref) {
-  return LogMealController(ref.watch(apiClientProvider), ref);
+  return LogMealController(ref.watch(foodRepositoryProvider));
 });
 
 class LogMealController extends StateNotifier<AsyncValue<void>> {
-  final ApiClient _client;
-  final Ref _ref;
-
-  LogMealController(this._client, this._ref) : super(const AsyncData(null));
+  final FoodRepository _repository;
+  LogMealController(this._repository) : super(const AsyncValue.data(null));
 
   Future<void> logMeal({
     required DateTime date,
@@ -45,42 +44,27 @@ class LogMealController extends StateNotifier<AsyncValue<void>> {
     required double carbs,
     required double fat,
     String? foodRefId,
-    String source = "manual",
   }) async {
-    state = const AsyncLoading();
+    state = const AsyncValue.loading();
     try {
-      await _client.logMeal({
-        "date": date.toIso8601String().split('T')[0],
-        "meal_slot": mealSlot,
-        "food_label": foodLabel,
-        "portion_g": portionG,
+      final mealData = {
+        "name": foodLabel,
+        "quantity": portionG,
+        "unit": "g",
         "calories": calories,
-        "protein_g": protein,
-        "carbs_g": carbs,
-        "fat_g": fat,
-        "food_ref_id": foodRefId,
-        "source": source,
-      });
-      // Invalider les providers pour rafraîchir les UI (ex: dashboard, day log, recents)
-      _ref.invalidate(recentFoodsProvider);
-      // _ref.invalidate(dayLogProvider); // Si on l'avait créé
-      state = const AsyncData(null);
+        "protein": protein,
+        "carbs": carbs,
+        "fat": fat,
+        "meal_type": mealSlot,
+        "source": "manual",
+        "daily_log_id": 0 
+      };
+      
+      await _repository.logMeal(date, mealData);
+      
+      state = const AsyncValue.data(null);
     } catch (e, st) {
-      state = AsyncError(e, st);
-    }
-  }
-
-  Future<void> addFavorite(Map<String, dynamic> food) async {
-    try {
-        await _client.addFavorite({
-            "food_label": food['label'] ?? food['food_label'], // Gérer formats différents
-            "food_ref_id": food['id'] ?? food['food_ref_id'],
-            "default_portion_g": 100.0, 
-        });
-        _ref.invalidate(favoriteFoodsProvider);
-    } catch (e) {
-        // Gérer l'erreur silencieusement ou via state
-        print("Erreur ajout favori: $e");
+      state = AsyncValue.error(e, st);
     }
   }
 }

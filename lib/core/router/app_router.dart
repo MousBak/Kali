@@ -11,6 +11,7 @@ import 'package:kali_app/features/market_lens/presentation/market_lens_screen.da
 import 'package:kali_app/features/fridge_scan/presentation/fridge_scan_screen.dart';
 import 'package:kali_app/features/paywall/presentation/paywall_screen.dart';
 import 'package:kali_app/features/weekly_banking/presentation/weekly_banking_screen.dart';
+import 'package:kali_app/features/journal/presentation/add_meal_screen.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<NavigatorState> _shellNavigatorKey = GlobalKey<NavigatorState>();
@@ -30,6 +31,14 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/weekly-banking',
       builder: (context, state) => const WeeklyBankingScreen(),
+    ),
+    GoRoute(
+      path: '/journal/add',
+      parentNavigatorKey: _rootNavigatorKey, // Full screen modal
+      builder: (context, state) {
+        final slot = state.extra as String?;
+        return AddMealScreen(initialSlot: slot);
+      },
     ),
     ShellRoute(
       navigatorKey: _shellNavigatorKey,

@@ -1,41 +1,58 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/network/api_client.dart';
-import '../../../../main.dart'; // Pour apiClientProvider
+import 'package:kali_app/features/home/data/dashboard_repository.dart';
 
-// Modèle de données pour le dashboard
+// --- Models ---
 class DashboardData {
-  final Map<String, dynamic> weeklySummary; // Budget, reste, bonus...
-  final Map<String, dynamic> todayTotals;   // Calories, Prot, Gluc, Lipides du jour
-  final List<dynamic> todayMeals;           // Liste des repas du jour
+  final Map<String, dynamic> weeklySummary; // {remaining, total, bonus}
+  final Map<String, dynamic> todayTotals; // {calories, protein, carbs, fat}
+  final List<dynamic> todayMeals; // List of meals
 
-  DashboardData({
+  const DashboardData({
     required this.weeklySummary,
     required this.todayTotals,
     required this.todayMeals,
   });
 }
 
-// Provider qui charge toutes les données du dashboard
-final dashboardProvider = FutureProvider<DashboardData>((ref) async {
-  final client = ref.watch(apiClientProvider);
+// --- Providers ---
 
-  // Appels parallèles pour optimiser le temps de chargement
-  final results = await Future.wait([
-    client.getWeeklySummary(),
-    client.getDayLogs(DateTime.now().toIso8601String().split('T')[0]),
-  ]);
+final dashboardProvider = FutureProvider.autoDispose<DashboardData>((ref) async {
+  final repository = ref.watch(dashboardRepositoryProvider);
+  final today = DateTime.now();
 
-  final weeklySummary = results[0] as Map<String, dynamic>;
-  final dayLogs = results[1] as Map<String, dynamic>;
-
-  return DashboardData(
-    weeklySummary: weeklySummary,
-    todayTotals: dayLogs['totals'] ?? {'calories': 0, 'protein_g': 0, 'carbs_g': 0, 'fat_g': 0},
-    todayMeals: dayLogs['meals'] ?? [],
-  );
-});
-
-// Pour forcer le rafraîchissement (ex: après ajout repas)
-final refreshDashboardProvider = Provider((ref) {
-  return () => ref.refresh(dashboardProvider);
+  try {
+    // 1. Fetch Weekly Banking (Calculated Backend)
+    final banking = await repository.getWeeklyBanking(today);
+    
+    // 2. Fetch Today Log
+    final logs = await repository.getDailyLog(today);
+    
+    return DashboardData(
+      weeklySummary: {
+        "remaining_kcal": banking["remaining_total"],
+        "weekly_budget_kcal": banking["weekly_target"],
+        "social_bonus_kcal": banking["activity_bonus_total"],
+        "consumed_today": logs["total_calories"],
+        "per_day_budget": banking["per_day_budget"] != null
+            ? Map<String, dynamic>.from(banking["per_day_budget"] as Map)
+            : <String, dynamic>{}
+      },
+      todayTotals: {
+        "calories": logs["total_calories"],
+        "protein_g": logs["total_protein"],
+        "carbs_g": logs["total_carbs"],
+        "fat_g": logs["total_fat"],
+      },
+      todayMeals: ((logs["meals"] as List?) ?? [])
+          .map((m) => m is Map ? Map<String, dynamic>.from(m) : m)
+          .toList(),
+    );
+  } catch (e) {
+    // Return empty state if error
+    return const DashboardData(
+      weeklySummary: {"remaining_kcal": 0, "weekly_budget_kcal": 0},
+      todayTotals: {},
+      todayMeals: []
+    );
+  }
 });
